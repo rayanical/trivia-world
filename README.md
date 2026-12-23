@@ -52,11 +52,12 @@ a verified sender in Resend.
 All `/api/*` endpoints run directly as first-party Vercel Functions, keeping
 Better Auth session cookies on the frontend domain. For multiplayer, signed-in
 players fetch a short-lived HMAC-signed ticket from `POST /api/realtime/ticket`
-and connect over native WebSockets to the room's dedicated Durable Object. Each
-room persists state, timers, and pending stats in embedded SQLite so active
-games survive instance restarts and hibernate with zero idle compute duration.
-Authenticated multiplayer stats are posted back to `POST /api/internal/stats`
-with an HMAC signature and retried via Durable Object Alarms if delivery fails.
+and pass it via `Sec-WebSocket-Protocol` when connecting over native WebSockets
+to the room's dedicated Durable Object. Each room persists state, timers, and
+pending stats in embedded SQLite so active games survive instance restarts and
+hibernate with zero idle compute duration. Authenticated multiplayer stats are
+posted back to `POST /api/internal/stats` with an HMAC signature and retried via
+Durable Object Alarms if delivery fails.
 
 ## Getting started
 
@@ -152,6 +153,12 @@ migration runner.
 | **Cloudflare Workers + Durable Objects** | Workers Free ($0/mo; 100k req/day, 13k GB-s/day, 5 GB SQLite DO storage, zero idle WebSocket hibernation compute) | Deploy from `trivia-world/worker` with `npx wrangler deploy`; SQLite DO classes (`new_sqlite_classes`) at `https://trivia-world-realtime.trivia-world-realtime.workers.dev` |
 | **Neon / Resend** | Free tiers | Existing PostgreSQL database and transactional email delivery |
 
+> [!NOTE]
+> If Vercel Bot Protection (`Challenge`) is enabled, add a Vercel Firewall bypass
+> rule allowing `POST /api/internal/stats` (when the `x-trivia-signature` header
+> is present) and `GET /api/health` so Durable Object callbacks and health probes
+> are not challenged.
+
 ## Checks and tests
 
 ```sh
@@ -180,8 +187,9 @@ bun test tests
 The Cloudflare Worker test suite (`npm run test:worker`) runs inside real
 `workerd` via `@cloudflare/vitest-plugin` and verifies edge origin/ticket
 security, Trivia & Guess Who synchronization, Durable Object Alarms, WebSocket
-Hibernation attachments, simulated instance restarts/memory eviction, signed
-stats retry queues, rate limiting, and round-trip latency.
+Hibernation attachments, real Durable Object eviction (`evictDurableObject`)
+with hibernated sockets, signed stats retry queues, rate limiting, and
+round-trip latency.
 
 ## Card sources
 

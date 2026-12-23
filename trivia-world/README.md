@@ -9,7 +9,9 @@ This directory contains the Next.js frontend, Vercel Function API routes
 (`src/app/api/`), and the Cloudflare Workers + Durable Objects realtime backend
 (`worker/`). Neon Postgres stores accounts, sessions, profiles, trivia
 statistics, and avatars; Better Auth and Resend handle account sign-in and
-email. Guess Who uses a bundled, curated card catalogue and private
+email. Guest session checks and solo games skip Neon, and new accounts can play
+without email verification (password resets still require a verified Resend
+sender). Guess Who uses a bundled, curated card catalogue and private
 server-managed secrets.
 
 ## Run from this directory
