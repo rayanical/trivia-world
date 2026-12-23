@@ -1,4 +1,5 @@
 import { toNextJsHandler } from 'better-auth/next-js';
+import { checkRateLimit, getClientIp, isGuest, jsonNoStore } from '@/server/http';
 import { getAuth } from '@/server/auth';
 
 export const runtime = 'nodejs';
@@ -15,6 +16,11 @@ function withNoStore(response: Response): Response {
 }
 
 async function handle(request: Request, method: 'GET' | 'POST' | 'PATCH' | 'DELETE' | 'PUT'): Promise<Response> {
+    if (new URL(request.url).pathname === '/api/auth/get-session') {
+        if (method === 'GET' && isGuest(request)) return jsonNoStore(null);
+        const limited = checkRateLimit('session:' + (getClientIp(request) || 'anonymous'));
+        if (limited) return limited;
+    }
     const handlers = toNextJsHandler(getAuth());
     const response = await handlers[method](request);
     return withNoStore(response);

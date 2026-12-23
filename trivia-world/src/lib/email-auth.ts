@@ -27,7 +27,7 @@ export async function submitEmailAuth(mode: 'signin' | 'signup' | 'reset', email
         if (name.length < 3 || name.length > 15) throw new Error('Username must be 3–15 characters.');
         const { error } = await authClient.signUp.email({ email, password, name, callbackURL: origin });
         if (error) throw new Error(error.message || 'Could not create your account.');
-        return 'Check your email to verify your account before signing in.';
+        return 'Account created. You’re signed in!';
     }
     const { error } = await authClient.signIn.email({ email, password });
     if (error) throw new Error(error.message || 'Could not sign in.');

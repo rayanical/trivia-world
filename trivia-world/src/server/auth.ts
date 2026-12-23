@@ -34,18 +34,19 @@ function createAuth() {
                 ipAddressHeaders: ['x-vercel-forwarded-for', 'x-forwarded-for', 'x-real-ip'],
             },
         },
+        session: { cookieCache: { enabled: true, maxAge: 60 } },
         plugins: [bearer()],
         emailAndPassword: {
             enabled: true,
             minPasswordLength: 8,
-            requireEmailVerification: true,
+            requireEmailVerification: false,
             revokeSessionsOnPasswordReset: true,
             sendResetPassword: async ({ user, url }) =>
                 sendAccountEmail(user.email, 'Reset your Trivia World password', url),
         },
         emailVerification: {
-            sendOnSignUp: true,
-            sendOnSignIn: true,
+            sendOnSignUp: false,
+            sendOnSignIn: false,
             autoSignInAfterVerification: true,
             sendVerificationEmail: async ({ user, url }) =>
                 sendAccountEmail(user.email, 'Verify your Trivia World email', url),
@@ -75,7 +76,7 @@ function createAuth() {
                 }
             }),
         },
-        rateLimit: { enabled: true, storage: 'database' },
+        rateLimit: { enabled: true, storage: 'database', customRules: { '/get-session': false } },
     });
 }
 

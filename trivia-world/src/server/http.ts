@@ -1,3 +1,4 @@
+import { getSessionCookie } from 'better-auth/cookies';
 import { getAuth } from './auth';
 import { getTrustedOrigins } from './config';
 
@@ -42,7 +43,12 @@ export function checkRateLimit(key: string): Response | null {
 }
 
 export async function getSession(request: Request) {
-    return getAuth().api.getSession({ headers: request.headers });
+    if (isGuest(request)) return null;
+    return getAuth().api.getSession({ headers: request.headers, query: { disableCookieCache: true } });
+}
+
+export function isGuest(request: Request) {
+    return !request.headers.has('authorization') && !getSessionCookie(request);
 }
 
 export async function readBoundedBytes(

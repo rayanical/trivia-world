@@ -1,4 +1,4 @@
-import { afterAll, beforeAll, expect, mock, test } from 'bun:test';
+import { afterAll, beforeAll, expect, mock, spyOn, test } from 'bun:test';
 import { randomUUID } from 'node:crypto';
 import sharp from 'sharp';
 import { signInternalRequest, verifyRealtimeTicket } from '../src/lib/realtime-protocol';
@@ -60,7 +60,7 @@ const soloQuestionsRoute = await import('../src/app/api/solo/questions/route');
 const soloAnswerRoute = await import('../src/app/api/solo/answer/route');
 const ticketRoute = await import('../src/app/api/realtime/ticket/route');
 const internalStatsRoute = await import('../src/app/api/internal/stats/route');
-const { closeDb } = await import('../src/server/db');
+const { closeDb, getDb } = await import('../src/server/db');
 
 let cookie = '';
 let userId = '';
@@ -102,14 +102,8 @@ beforeAll(async () => {
     expect(signup.ok).toBe(true);
     expect(signup.headers.get('cache-control')).toBe('no-store');
 
-    const blocked = await authRoute.POST(
-        makeJsonReq('/api/auth/sign-in/email', { email: userEmail, password: 'TestPass123!' }, ''),
-    );
-    expect(blocked.status).toBe(403);
-
-    const verificationUrl = new URL(emails.find((m) => m.to === userEmail)!.text.match(/https?:\/\/[^\s]+/)![0]);
-    const verified = await authRoute.GET(makeGetReq(`${verificationUrl.pathname}${verificationUrl.search}`, ''));
-    expect(verified.status).toBe(302);
+    expect(emails).toHaveLength(0);
+    expect(signup.headers.getSetCookie().length).toBeGreaterThan(0);
 
     const signin = await authRoute.POST(
         makeJsonReq(
@@ -130,6 +124,21 @@ beforeAll(async () => {
 afterAll(async () => {
     await closeDb();
     globalThis.fetch = originalFetch;
+});
+
+test('guest play and cached session reads work without a database connection', async () => {
+    const connect = spyOn(getDb(), 'connect').mockImplementation(() => { throw new Error('database offline'); });
+    try {
+        expect(await (await authRoute.GET(makeGetReq('/api/auth/get-session', ''))).json()).toBeNull();
+        expect((await (await authRoute.GET(makeGetReq('/api/auth/get-session'))).json()).user.id).toBe(userId);
+        const [q] = await (await soloQuestionsRoute.POST(makeJsonReq('/api/solo/questions', {}, ''))).json();
+        const submit = (token: string) => soloAnswerRoute.POST(makeJsonReq('/api/solo/answer', { id: q.id, answer: '4', token }, ''));
+        expect(await (await submit(q.token)).json()).toEqual({ correct: true, correctAnswer: '4' });
+        expect((await submit('x' + q.token)).status).toBe(404);
+        expect(connect).not.toHaveBeenCalled();
+    } finally {
+        connect.mockRestore();
+    }
 });
 
 test('health and config endpoints report service readiness', async () => {
@@ -295,5 +304,6 @@ test('password reset verifies a token and invalidates existing sessions', async 
     const redirect = await authRoute.GET(makeGetReq(`${resetUrl.pathname}${resetUrl.search}`, ''));
     const resetToken = new URL(redirect.headers.get('location')!).searchParams.get('token');
     expect((await authRoute.POST(makeJsonReq('/api/auth/reset-password', { token: resetToken, newPassword: 'OtherPass123!' }, ''))).ok).toBe(true);
-    expect(await (await authRoute.GET(makeGetReq('/api/auth/get-session', cookie))).json()).toBeNull();
+    expect((await profileRoute.GET(makeGetReq('/api/profile', cookie))).status).toBe(401);
+    expect(await (await authRoute.GET(makeGetReq('/api/auth/get-session?disableCookieCache=true', cookie))).json()).toBeNull();
 });

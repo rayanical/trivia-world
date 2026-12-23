@@ -1,4 +1,5 @@
-import { createHash, randomBytes, randomUUID } from 'node:crypto';
+import { guestToken } from '@/server/guest-solo';
+import { randomUUID } from 'node:crypto';
 import { getDb } from '@/server/db';
 import { fetchQuestions, shuffle } from '@/server/trivia';
 import {
@@ -12,8 +13,6 @@ import {
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
-
-const hashToken = (token: string) => createHash('sha256').update(token).digest('hex');
 
 export async function POST(request: Request): Promise<Response> {
     const originError = checkTrustedOrigin(request);
@@ -39,26 +38,35 @@ export async function POST(request: Request): Promise<Response> {
     }
 
     const userId = session?.user.id || null;
+    const rows = questions.map((q) => {
+        const id = randomUUID();
+        const answers = shuffle([...q.incorrect_answers, q.correct_answer]);
+        return { id, q, answers };
+    });
+    const publicQuestions = rows.map(({ id, q, answers }) => ({
+        id,
+        token: userId ? undefined : guestToken(id, answers, q.correct_answer),
+        question: q.question,
+        category: q.category,
+        difficulty: q.difficulty,
+        correct_answer: q.correct_answer,
+        all_answers: answers,
+    }));
+    if (!userId) return jsonNoStore(publicQuestions);
     const client = await getDb().connect();
     try {
         await client.query('BEGIN');
         await client.query('DELETE FROM solo_questions WHERE expires_at < now()');
-        const rows = questions.map((q) => {
-            const id = randomUUID();
-            const token = randomBytes(32).toString('hex');
-            const answers = shuffle([...q.incorrect_answers, q.correct_answer]);
-            return { id, token, q, answers };
-        });
         await client.query(
             `INSERT INTO solo_questions (id, user_id, guest_token_hash, difficulty, correct_answer, answers)
             SELECT id::uuid, user_id, guest_token_hash, difficulty, correct_answer, answers
             FROM jsonb_to_recordset($1::jsonb) AS x(id text, user_id text, guest_token_hash text, difficulty text, correct_answer text, answers jsonb)`,
             [
                 JSON.stringify(
-                    rows.map(({ id, token, q, answers }) => ({
+                    rows.map(({ id, q, answers }) => ({
                         id,
                         user_id: userId,
-                        guest_token_hash: userId ? null : hashToken(token),
+                        guest_token_hash: null,
                         difficulty: q.difficulty,
                         correct_answer: q.correct_answer,
                         answers,
@@ -66,15 +74,6 @@ export async function POST(request: Request): Promise<Response> {
                 ),
             ],
         );
-        const publicQuestions = rows.map(({ id, token, q, answers }) => ({
-            id,
-            token: userId ? undefined : token,
-            question: q.question,
-            category: q.category,
-            difficulty: q.difficulty,
-            correct_answer: q.correct_answer,
-            all_answers: answers,
-        }));
         await client.query('COMMIT');
         return jsonNoStore(publicQuestions);
     } catch (error) {

@@ -99,7 +99,7 @@ export function useSoloGame(category: string, difficulty: string) {
         answeredId.current = currentQuestion.id;
         setIsAnswered(true);
         if (answer === currentQuestion.correct_answer) setScore(previous => previous + 1);
-        getAnswerOutbox().enqueue(owner, { id: currentQuestion.id, token: currentQuestion.token, answer });
+        if (user) getAnswerOutbox().enqueue(owner, { id: currentQuestion.id, token: currentQuestion.token, answer });
     };
     const endGame = () => { active.current = false; cancelRequests(); setQuestionTask(null); setAnswerTask(null); setPhase('ended'); };
     const resetGame = () => { active.current = false; cancelRequests(); setPhase('setup'); };

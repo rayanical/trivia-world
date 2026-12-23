@@ -1,3 +1,4 @@
+import { guestQuestion } from '@/server/guest-solo';
 import { createHash } from 'node:crypto';
 import { getDb } from '@/server/db';
 import { recordQuestion, type Difficulty } from '@/server/stats';
@@ -28,6 +29,13 @@ export async function POST(request: Request): Promise<Response> {
     const { id, answer, token } = body;
     if (typeof id !== 'string' || !/^[0-9a-f-]{36}$/i.test(id) || typeof answer !== 'string' || answer.length > 2000) {
         return jsonNoStore({ error: 'Invalid answer.' }, 400);
+    }
+
+    if (!session || (typeof token === 'string' && token.includes('.'))) {
+        const question = guestQuestion(id, token);
+        if (!question) return jsonNoStore({ error: 'Question unavailable. Start a new game.' }, 404);
+        if (!question.answers.includes(answer)) return jsonNoStore({ error: 'Choose one of the offered answers.' }, 400);
+        return jsonNoStore({ correct: answer === question.correct, correctAnswer: question.correct });
     }
 
     const client = await getDb().connect();

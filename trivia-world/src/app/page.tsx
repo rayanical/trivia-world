@@ -73,6 +73,7 @@ export default function WelcomePage() {
      * Routes the player to the solo gameplay flow after saving their display name.
      */
     const handlePlaySolo = () => {
+        prepareSolo();
         const playerName = resolvePlayerName();
         sessionStorage.setItem('playerName', playerName);
         router.push('/solo');

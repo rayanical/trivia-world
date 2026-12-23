@@ -45,7 +45,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }, [owner, isPending, error]);
 
     const refreshProfile = useCallback(async () => {
-        await refetch();
+        await refetch({ query: { disableCookieCache: true } });
     }, [refetch]);
 
     useEffect(() => {

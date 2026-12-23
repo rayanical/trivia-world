@@ -28,7 +28,7 @@ option. A wrong guess uses the current turn and skips the next; a correct guess
 wins. Rematch with a fresh board or return both players to the lobby to change
 settings. Ready indicators are advisory; the host decides when to start.
 
-Accounts support verified email/password sign-in, password resets, optional Google
+Accounts support email/password sign-in, password resets, optional Google
 sign-in, profile avatars, and server-recorded trivia statistics. Guess Who does
 not record rankings or match statistics yet.
 
@@ -42,6 +42,12 @@ not record rankings or match statistics yet.
 | Accounts & email | Better Auth and Resend |
 | Avatars | Validated, cropped 256×256 WebP images stored in Postgres; no object storage service |
 | Hosting | Vercel Hobby (frontend + REST API) and Cloudflare Workers Free (realtime Worker + Durable Objects) — $0/month fixed hosting cost |
+
+Guest session checks and solo games skip Neon. Guest scores stay in the browser.
+Signed-in players can reuse a signed session cookie for up to one minute.
+Protected API routes check the database before granting access. New accounts
+can play immediately without email verification. Password resets still need
+a verified sender in Resend.
 
 All `/api/*` endpoints run directly as first-party Vercel Functions, keeping
 Better Auth session cookies on the frontend domain. For multiplayer, signed-in
@@ -172,7 +178,7 @@ bun test tests
 ```
 
 The Cloudflare Worker test suite (`npm run test:worker`) runs inside real
-`workerd` via `@cloudflare/vitest-pool-workers` and verifies edge origin/ticket
+`workerd` via `@cloudflare/vitest-plugin` and verifies edge origin/ticket
 security, Trivia & Guess Who synchronization, Durable Object Alarms, WebSocket
 Hibernation attachments, simulated instance restarts/memory eviction, signed
 stats retry queues, rate limiting, and round-trip latency.
