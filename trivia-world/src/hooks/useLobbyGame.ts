@@ -40,7 +40,7 @@ export function useLobbyGame(overrideCode?: string, creator = false) {
     const autoJoinAttempted = useRef(false);
 
     const [isAuthModalOpen, setIsAuthModalOpen] = useState(false);
-    const { user, profile, multiplayerConnected, requireServer } = useAuth();
+    const { user, profile, loading: authLoading, multiplayerConnected, requireServer, connectRoom } = useAuth();
     const { showAlert } = useAlert();
     const [category, setCategory] = useState<string>('');
     const [difficulty, setDifficulty] = useState<string>('');
@@ -107,6 +107,14 @@ export function useLobbyGame(overrideCode?: string, creator = false) {
     }, [gameCode, profile, guestName, requireServer, showAlert]);
 
     useEffect(() => {
+        if (authLoading || !gameCode) return;
+        void connectRoom(gameCode);
+        return () => {
+            if (socket.getCurrentRoom() === gameCode) socket.disconnect();
+        };
+    }, [authLoading, gameCode, connectRoom]);
+
+    useEffect(() => {
         if (creator || !gameCode) return;
         if (!multiplayerConnected) { autoJoinAttempted.current = false; return; }
         if (user && !joined && !autoJoinAttempted.current) {
@@ -116,11 +124,13 @@ export function useLobbyGame(overrideCode?: string, creator = false) {
     }, [creator, gameCode, multiplayerConnected, user, joined, joinLobby]);
 
     useEffect(() => {
-        const onUpdate = (list: PlayerView[]) => {
-            setPlayers(list);
-            if (list.some(p => p.id === socket.id)) { setJoined(true); setRoomError(null); }
+        const onUpdate = (list: unknown) => {
+            const next = list as PlayerView[];
+            setPlayers(next);
+            if (next.some(p => p.id === socket.id)) { setJoined(true); setRoomError(null); }
         };
-        const onQuestion = (q: Question) => {
+        const onQuestion = (rawQ: unknown) => {
+            const q = rawQ as Question;
             startRequest.current = false;
             answerRequest.current = null;
             setStarting(false);
@@ -141,7 +151,8 @@ export function useLobbyGame(overrideCode?: string, creator = false) {
             setCurrentQuestion(q);
             setTimeLeft(q.endTime ? Math.max(0, Math.ceil((q.endTime - Date.now()) / 1000)) : 0);
         };
-        const onState = (payload: { players?: PlayerView[]; question?: Question; timeLeft?: number; myAnswer?: string; phase?: string; loadingFrom?: string; settings?: { category?: string; difficulty?: string; amount: number; timeLimit: number | null } }) => {
+        const onState = (rawPayload: unknown) => {
+            const payload = rawPayload as { players?: PlayerView[]; question?: Question; timeLeft?: number; myAnswer?: string; phase?: string; loadingFrom?: string; settings?: { category?: string; difficulty?: string; amount: number; timeLimit: number | null } };
             if (payload.players) onUpdate(payload.players);
             if (payload.phase) { setStarting(payload.phase === 'loading'); startRequest.current = payload.phase === 'loading'; }
             if (payload.phase !== 'reveal' && revealTimerRef.current) {
@@ -172,7 +183,8 @@ export function useLobbyGame(overrideCode?: string, creator = false) {
                 answerRequest.current = payload.myAnswer ? payload.question.index ?? null : null;
             }
         };
-        const onQuestionEnded = async (payload: { players?: PlayerView[]; correctAnswer?: string; transitionEnd?: number }) => {
+        const onQuestionEnded = async (rawPayload: unknown) => {
+            const payload = rawPayload as { players?: PlayerView[]; correctAnswer?: string; transitionEnd?: number };
             setPlayers(payload.players || []);
             setRevealedAnswer(payload.correctAnswer ?? null);
             setIsRevealPhase(true);
@@ -234,11 +246,13 @@ export function useLobbyGame(overrideCode?: string, creator = false) {
 
 
         };
-        const onAllAnswered = (payload: { players?: PlayerView[] }) => {
+        const onAllAnswered = (rawPayload: unknown) => {
+            const payload = rawPayload as { players?: PlayerView[] };
             setPlayers(payload.players || []);
             setEveryoneAnswered(true);
         };
-        const onGameOver = async (payload: { players?: PlayerView[] }) => {
+        const onGameOver = async (rawPayload: unknown) => {
+            const payload = rawPayload as { players?: PlayerView[] };
             setPlayers(payload.players || []);
             setInGame(false);
             setCurrentQuestion(null);
@@ -262,15 +276,16 @@ export function useLobbyGame(overrideCode?: string, creator = false) {
 
         };
 
-        const onError = (message: string) => { startRequest.current = false; setStarting(false); showAlert(message, 'error'); };
-        const onJoinError = (message: string) => {
+        const onError = (message: unknown) => { startRequest.current = false; setStarting(false); showAlert(String(message), 'error'); };
+        const onJoinError = (raw: unknown) => {
+            const message = typeof raw === 'string' ? raw : (raw as { message?: string })?.message || 'Could not join this room.';
             setJoined(false); setRoomError(message); setPlayers([]);
             setInGame(false); setShowGameOver(false); setStarting(false); startRequest.current = false;
             if (sessionStorage.getItem('joinedLobby') === gameCode) sessionStorage.removeItem('joinedLobby');
         };
         const onPreparing = () => { startRequest.current = true; setStarting(true); };
         const onStarted = () => { startRequest.current = false; setStarting(false); };
-        const onConnectionError = (error: Error) => { if (gameCode) showAlert(error.message, 'error'); };
+        const onConnectionError = (error: unknown) => { if (gameCode) showAlert(error instanceof Error ? error.message : String(error), 'error'); };
         socket.on('start-error', onError);
         socket.on('join-error', onJoinError);
         socket.on('game-started', onStarted);
@@ -397,6 +412,7 @@ export function useLobbyGame(overrideCode?: string, creator = false) {
      */
     const handleLeave = () => {
         if (gameCode && socket.connected) socket.emit('leave-game', { gameCode });
+        socket.disconnect();
         sessionStorage.removeItem('joinedLobby');
         router.push('/');
     };

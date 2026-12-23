@@ -1,0 +1,24 @@
+{
+  "compilerOptions": {
+    "target": "ES2022",
+    "module": "ESNext",
+    "moduleResolution": "Bundler",
+    "lib": ["ES2022"],
+    "types": ["@cloudflare/workers-types", "@cloudflare/vitest-plugin/types"],
+    "strict": true,
+    "noEmit": true,
+    "skipLibCheck": true,
+    "resolveJsonModule": true,
+    "isolatedModules": true
+  },
+  "include": [
+    "src/**/*.ts",
+    "test/**/*.ts",
+    "../src/lib/realtime-protocol.ts",
+    "../src/lib/trivia/engine.ts",
+    "../src/lib/guess-who/types.ts",
+    "../src/server/trivia.ts",
+    "../src/server/question-pool.ts",
+    "../src/server/guess-who/engine.ts"
+  ]
+}

@@ -1,0 +1,31 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "trivia-world-realtime",
+  "main": "src/index.ts",
+  "compatibility_date": "2025-04-01",
+  "durable_objects": {
+    "bindings": [
+      {
+        "name": "TRIVIA_ROOM",
+        "class_name": "TriviaRoom"
+      },
+      {
+        "name": "GUESS_ROOM",
+        "class_name": "GuessRoom"
+      }
+    ]
+  },
+  "migrations": [
+    {
+      "tag": "v1",
+      "new_sqlite_classes": ["TriviaRoom", "GuessRoom"]
+    }
+  ],
+  "vars": {
+    "TRUSTED_ORIGINS": "https://trivia-world-omega.vercel.app,https://trivia-world-rayans-projects-5b4ddf4a.vercel.app,https://trivia-world-git-main-rayans-projects-5b4ddf4a.vercel.app",
+    "APP_API_URL": "https://trivia-world-omega.vercel.app"
+  },
+  "observability": {
+    "enabled": true
+  }
+}

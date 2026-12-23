@@ -4,7 +4,7 @@ export async function generateMetadata({ params }: { params: Promise<{ gameCode:
     const { gameCode } = await params;
     const title = `Join my Trivia World game!`;
     const description = `Click the link to join the lobby. Game Code: ${gameCode}`;
-    const imageUrl = 'https://triviaworld.live/og-lobby-image.png';
+    const imageUrl = '/og-lobby-image.png';
 
     return {
         title: `Join Trivia World Game: ${gameCode}`,
@@ -13,7 +13,7 @@ export async function generateMetadata({ params }: { params: Promise<{ gameCode:
             title,
             description,
             type: 'website',
-            url: `https://triviaworld.live/lobby/${gameCode}`,
+            url: `/lobby/${gameCode}`,
             images: [
                 {
                     url: imageUrl,

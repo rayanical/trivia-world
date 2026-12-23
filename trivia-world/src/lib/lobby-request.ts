@@ -16,8 +16,12 @@ export function requestLobby(event: 'create-game' | 'join-game', payload: object
             socket.off('disconnect', onDisconnect);
             signal.removeEventListener('abort', onAbort);
         };
-        const onSuccess = (result: LobbyResult) => { if (matches(result)) { cleanup(); resolve(codeOf(result)); } };
-        const onError = (result: string | { message: string; requestId?: string }) => {
+        const onSuccess = (raw: unknown) => {
+            const result = raw as LobbyResult;
+            if (matches(result)) { cleanup(); resolve(codeOf(result)); }
+        };
+        const onError = (raw: unknown) => {
+            const result = raw as string | { message: string; requestId?: string };
             if (typeof result !== 'string' && result.requestId && result.requestId !== requestId) return;
             cleanup(); reject(new Error(typeof result === 'string' ? result : result.message));
         };
@@ -25,7 +29,8 @@ export function requestLobby(event: 'create-game' | 'join-game', payload: object
         const onAbort = () => {
             cleanup();
             // The server may already be creating/joining the room. Leave its late result.
-            const release = (result: LobbyResult) => {
+            const release = (raw: unknown) => {
+                const result = raw as LobbyResult;
                 if (!matches(result)) return;
                 clearTimeout(lateTimer); socket.off(successEvent, release);
                 if (socket.connected) socket.emit('leave-game', { gameCode: codeOf(result) });

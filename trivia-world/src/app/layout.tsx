@@ -6,6 +6,7 @@ import { AlertProvider } from '@/context/AlertContext';
 import Alert from './components/Alert';
 import { Analytics } from '@vercel/analytics/next';
 import Footer from './components/Footer';
+import { getSiteUrl } from '@/server/config';
 
 const spaceGrotesk = Space_Grotesk({
     subsets: ['latin'],
@@ -19,16 +20,17 @@ const notoSans = Noto_Sans({
 });
 
 export const metadata: Metadata = {
+    metadataBase: new URL(getSiteUrl()),
     title: 'Trivia World',
     description: 'Challenge your friends in real-time trivia!',
     openGraph: {
         title: 'Trivia World',
         description: 'Challenge your friends in real-time trivia!',
         type: 'website',
-        url: 'https://triviaworld.live',
+        url: '/',
         images: [
             {
-                url: 'https://triviaworld.live/og-image.png',
+                url: '/og-image.png',
                 width: 1200,
                 height: 630,
                 alt: 'Trivia World Logo',
@@ -39,7 +41,7 @@ export const metadata: Metadata = {
         card: 'summary_large_image',
         title: 'Trivia World',
         description: 'Challenge your friends in real-time trivia!',
-        images: ['https://triviaworld.live/og-image.png'],
+        images: ['/og-image.png'],
     },
 };
 

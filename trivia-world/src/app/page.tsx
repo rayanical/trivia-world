@@ -19,7 +19,7 @@ export default function WelcomePage() {
     const [name, setName] = useState('');
     const [gameCode, setGameCode] = useState('');
     const [isAuthModalOpen, setIsAuthModalOpen] = useState(false);
-    const { user, profile, connectMultiplayer, loading } = useAuth();
+    const { user, profile, connectRoom, loading } = useAuth();
     const { showAlert } = useAlert();
     const [pendingLobby, setPendingLobby] = useState<'join' | null>(null);
     const [showConnection, setShowConnection] = useState(false);
@@ -35,7 +35,14 @@ export default function WelcomePage() {
         const code = sessionStorage.getItem('joinedLobby');
         if (!code) return;
         sessionStorage.removeItem('joinedLobby');
-        void import('@/lib/socket').then(({ socket }) => { if (socket.connected) socket.emit('leave-game', { gameCode: code }); });
+        void import('@/lib/socket').then(({ socket, leaveTriviaRoomKeepalive }) => {
+            if (socket.connected) {
+                socket.emit('leave-game', { gameCode: code });
+                socket.disconnect();
+            } else {
+                leaveTriviaRoomKeepalive(code);
+            }
+        });
     }, []);
     useEffect(() => () => { lobbyRequest.current?.abort(); }, []);
 
@@ -81,7 +88,7 @@ export default function WelcomePage() {
         lobbyRequest.current = controller;
         setPendingLobby('join');
         try {
-            if (!await connectMultiplayer(controller.signal) || controller.signal.aborted) return;
+            if (!(await connectRoom(gameCode, controller.signal)) || controller.signal.aborted) return;
             const { requestLobby } = await import('@/lib/lobby-request');
             const player = { name: resolvePlayerName(), avatar: resolvedAvatar };
             const code = await requestLobby('join-game', { gameCode, player }, controller.signal);
